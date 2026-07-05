@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modalane | Core Management Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-zinc-50 text-zinc-900 font-sans antialiased">
+
+    <!-- DASHBOARD HEADER -->
+    <header class="border-b border-zinc-200 bg-white px-6 py-4">
+        <div class="max-w-4xl mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <span class="text-xs font-bold bg-zinc-900 text-white px-2 py-0.5 rounded tracking-wide">SYSTEM</span>
+                <span class="text-sm font-semibold tracking-tight text-zinc-700">Modalane Internal Archive</span>
+            </div>
+            <a href="index.html" class="text-xs text-zinc-500 hover:text-zinc-900 transition flex items-center space-x-1">
+                <span>View Live Storefront</span> <span>→</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- WORKSPACE AREA -->
+    <main class="max-w-4xl mx-auto px-6 py-12">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- COLUMN A: CREATION CONTROLS -->
+            <div class="lg:col-span-1">
+                <div class="bg-white border border-zinc-200 rounded p-5 sticky top-24 shadow-sm">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-500 mb-4">Append Clothing Item</h2>
+                    
+                    <form id="add-product-form" class="space-y-4 text-xs" onsubmit="handleCreateProduct(event)">
+                        <div>
+                            <label class="block font-medium text-zinc-600 mb-1">Product Title</label>
+                            <input id="form-title" type="text" required placeholder="e.g., Heavyweight Boxy Pocket Tee" class="w-full bg-white border border-zinc-300 p-2 rounded focus:outline-zinc-400">
+                        </div>
+                        <div>
+                            <label class="block font-medium text-zinc-600 mb-1">Category Silo</label>
+                            <input id="form-category" type="text" required placeholder="e.g., Essentials, Outerwear" class="w-full bg-white border border-zinc-300 p-2 rounded focus:outline-zinc-400">
+                        </div>
+                        <div>
+                            <label class="block font-medium text-zinc-600 mb-1">Image Asset (URL)</label>
+                            <input id="form-image" type="url" placeholder="https://images.unsplash.com/... or blank" class="w-full bg-white border border-zinc-300 p-2 rounded focus:outline-zinc-400">
+                        </div>
+                        <div>
+                            <label class="block font-medium text-zinc-600 mb-1">Amazon Affiliate Destination URL</label>
+                            <input id="form-url" type="url" required placeholder="https://amzn.to/..." class="w-full bg-white border border-zinc-300 p-2 rounded focus:outline-zinc-400">
+                        </div>
+                        <button type="submit" class="w-full bg-zinc-900 hover:bg-zinc-800 text-white font-semibold py-2.5 rounded transition">
+                            Publish to Live View
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- COLUMN B: INVENTORY MANAGEMENT MONITOR -->
+            <div class="lg:col-span-2 space-y-4">
+                <div class="bg-white border border-zinc-200 rounded p-5 shadow-sm">
+                    <div class="flex items-center justify-between border-b border-zinc-100 pb-3 mb-4">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-500">Live Database Sync Status</h2>
+                        <span id="inventory-count" class="text-[11px] bg-zinc-100 px-2 py-0.5 font-medium rounded text-zinc-600">0 items</span>
+                    </div>
+
+                    <div id="admin-product-list" class="divide-y divide-zinc-100">
+                        <p class="text-zinc-400 text-xs py-4">Syncing schema lists...</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- CORE REPOSITORY DRIVER -->
+    <script>
+        const SUPABASE_URL = "YOUR_SUPABASE_URL"; 
+        const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY"; 
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        async function fetchAndRenderAdminDashboard() {
+            const listContainer = document.getElementById('admin-product-list');
+            const countBadge = document.getElementById('inventory-count');
+            
+            try {
+                let { data: products, error } = await _supabase
+                    .from('products')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                if (error) throw error;
+                const totalItems = products ? products.length : 0;
+                countBadge.innerText = `${totalItems} item${totalItems === 1 ? '' : 's'} logged`;
+
+                if (totalItems === 0) {
+                    listContainer.innerHTML = `<div class="p-6 text-xs text-zinc-400 text-center">No structural listings found inside your cloud repository database.</div>`;
+                    return;
+                }
+
+                listContainer.innerHTML = products.map(product => `
+                    <div class="flex items-center justify-between py-4 text-xs first:pt-0 last:pb-0">
+                        <div class="flex items-center space-x-3 min-w-0 pr-4">
+                            <div class="w-8 h-10 bg-zinc-100 flex-shrink-0 border border-zinc-200 rounded overflow-hidden">
+                                <img src="${product.image_url}" class="w-full h-full object-cover">
+                            </div>
+                            <div class="min-w-0">
+                                <p class="font-semibold text-zinc-800 truncate">${product.title}</p>
+                                <p class="text-zinc-400 uppercase tracking-tighter text-[10px] mt-0.5">${product.category}</p>
+                            </div>
+                        </div>
+                        <button onclick="handleDeleteProduct('${product.id}')" class="text-red-600 hover:text-white border border-red-200 hover:bg-red-600 px-2.5 py-1 rounded text-[11px] font-medium transition flex-shrink-0">
+                            Delete
+                        </button>
+                    </div>
+                `).join('');
+
+            } catch (err) {
+                console.error(err);
+                listContainer.innerHTML = `<p class="text-red-500 text-xs">Error establishing cloud pipe read functions.</p>`;
+            }
+        }
+
+        async function handleCreateProduct(e) {
+            e.preventDefault();
+            
+            const title = document.getElementById('form-title').value;
+            const category = document.getElementById('form-category').value;
+            const image_url = document.getElementById('form-image').value || 'https://via.placeholder.com/300';
+            const affiliate_url = document.getElementById('form-url').value;
+
+            const { data, error } = await _supabase
+                .from('products')
+                .insert([{ title, category, image_url, affiliate_url }]);
+
+            if (error) {
+                alert("Write failed: " + error.message);
+            } else {
+                document.getElementById('add-product-form').reset();
+                fetchAndRenderAdminDashboard();
+            }
+        }
+
+        async function handleDeleteProduct(productId) {
+            if (!confirm("Remove this entry from live storefront distribution feeds?")) return;
+
+            const { error } = await _supabase
+                .from('products')
+                .delete()
+                .eq('id', productId);
+
+            if (error) {
+                alert("Purge operation failure: " + error.message);
+            } else {
+                fetchAndRenderAdminDashboard();
+            }
+        }
+
+        // Initialize Admin Dashboard view elements
+        fetchAndRenderAdminDashboard();
+    </script>
+</body>
+</html>
